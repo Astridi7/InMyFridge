@@ -4,7 +4,7 @@ Lietuviška receptų paieškos aplikacija. Receptai gaunami iš TheMealDB, pasky
 
 ## Paleidimas
 
-Reikia Node.js 20 arba naujesnės versijos. Projekto aplanke paleiskite `npm.cmd install` (arba `npm install` kituose terminaluose), kad būtų įdiegta Supabase serverio biblioteka. Supabase naršyklės biblioteka ir šriftai įkeliami internetu.
+Reikia Node.js 20 arba naujesnės versijos. Projekto aplanke paleiskite `npm.cmd install` (arba `npm install` kituose terminaluose), kad būtų įdiegta Supabase biblioteka. Šriftai įkeliami internetu.
 
 1. Nukopijuokite `.env.example` į `.env` projekto aplanke.
 2. Įrašykite Supabase projekto URL ir **publishable** (arba senesnį `anon`) raktą. Tai viešas kliento raktas; nenaudokite `service_role` ar slapto Supabase rakto.
@@ -19,7 +19,11 @@ Be Supabase ir OpenRouter nustatymų veiks receptų paieška ir peržiūra. `THE
 
 Naršyklė naudoja tik viešą Supabase raktą ir vartotojo sesiją. `saved_recipes` lentelės RLS taisyklės leidžia prisijungusiam vartotojui skaityti, pridėti ir šalinti tik tas eilutes, kurių `user_id` sutampa su jo ID. Patikrinkite tai su dviem paskyromis. OpenRouter raktas lieka Node.js serveryje. Serveris patikrina Supabase sesiją prieš siųsdamas Gemini užklausą, riboja prašymo ilgį ir užklausų dažnį (5 per minutę vartotojui, viename serverio procese). Produkcinėje aplinkoje keliems serveriams reikėtų bendro užklausų ribojimo, HTTPS, stebėsenos ir išlaidų apribojimų.
 
-Gemini atsakymai yra pasiūlymai, jie nėra išsaugomi. Išsaugomas tik TheMealDB recepto ID; jei išorinė paslauga nepasiekiama ar receptas pašalintas, jo detalių parodyti nepavyks. TheMealDB bandomojo API rakto `1` naudojimo ir viešo paskelbimo sąlygas patikrinkite [jų dokumentacijoje](https://www.themealdb.com/api.php).
+Gemini atsakymai yra pasiūlymai, jie nėra išsaugomi. Kartu su TheMealDB recepto ID išsaugomi pavadinimas, paveikslėlio adresas ir vartotojo ID. Jei lentelė jau sukurta pagal seną schemą, Supabase SQL Editor paleiskite `supabase_add_recipe_details.sql`; senesnių įrašų papildomi laukai liks tušti iki pakartotinio išsaugojimo. Recepto detalėms peržiūrėti vis dar reikalinga TheMealDB. TheMealDB bandomojo API rakto `1` naudojimo ir viešo paskelbimo sąlygas patikrinkite [jų dokumentacijoje](https://www.themealdb.com/api.php).
+
+Jei lentelė sukurta prieš kategorijų funkciją, Supabase SQL Editor taip pat paleiskite `supabase_add_category.sql`. Kiekvienam išsaugotam receptui galima parinkti vieną kategoriją arba ją pašalinti.
+
+Jei lentelė sukurta prieš asmeninių pastabų funkciją, Supabase SQL Editor paleiskite ir `supabase_add_notes.sql`. Pastabos gali būti iki 1000 simbolių, jas gali skaityti ir keisti tik receptą išsaugojęs vartotojas.
 
 ## GitHub
 

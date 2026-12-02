@@ -67,6 +67,7 @@ async function handler(req, res) {
       if (typeof answer !== 'string' || !answer.trim()) throw new Error('Gautas tuščias atsakymas.');
       return json(res, 200, { answer });
     }
+    if (req.method === 'GET' && url.pathname === '/supabase.js') { const content = await readFile(path.join(root, 'node_modules', '@supabase', 'supabase-js', 'dist', 'umd', 'supabase.js')); res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'X-Content-Type-Options': 'nosniff' }); return res.end(content); }
     const files = { '/': ['index.html','text/html'], '/app.js':['app.js','text/javascript'], '/style.css':['style.css','text/css'] };
     if (req.method === 'GET' && files[url.pathname]) { const [file, type] = files[url.pathname]; const content = await readFile(path.join(root, 'public', file)); res.writeHead(200, {'Content-Type':`${type}; charset=utf-8`, 'X-Content-Type-Options':'nosniff'}); return res.end(content); }
     json(res, 404, { error:'Puslapis nerastas.' });
