@@ -4,7 +4,7 @@ Lietuviška receptų paieškos aplikacija. Receptai gaunami iš TheMealDB, pasky
 
 ## Paleidimas
 
-Reikia Node.js 20 arba naujesnės versijos. Papildomų serverio paketų įdiegti nereikia. Supabase naršyklės biblioteka ir šriftai įkeliami internetu.
+Reikia Node.js 20 arba naujesnės versijos. Projekto aplanke paleiskite `npm.cmd install` (arba `npm install` kituose terminaluose), kad būtų įdiegta Supabase serverio biblioteka. Supabase naršyklės biblioteka ir šriftai įkeliami internetu.
 
 1. Nukopijuokite `.env.example` į `.env` projekto aplanke.
 2. Įrašykite Supabase projekto URL ir **publishable** (arba senesnį `anon`) raktą. Tai viešas kliento raktas; nenaudokite `service_role` ar slapto Supabase rakto.

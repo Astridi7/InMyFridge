@@ -2,6 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createClient } from '@supabase/supabase-js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 try {
@@ -12,6 +13,7 @@ try {
   }
 } catch (error) { if (error.code !== 'ENOENT') throw error; }
 const config = { url: process.env.SUPABASE_URL || '', key: process.env.SUPABASE_PUBLISHABLE_KEY || '' };
+const supabase = config.url && config.key ? createClient(config.url, config.key, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
 const limits = new Map();
 const json = (res, status, data) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(data)); };
 async function mealRequest(endpoint, params) {
@@ -45,9 +47,8 @@ async function handler(req, res) {
       if (!config.url || !config.key || !process.env.OPENROUTER_API_KEY) return json(res, 503, { error: 'Pritaikymo paslauga dar nesukonfigūruota.' });
       const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (!token) return json(res, 401, { error: 'Pirmiausia prisijunkite.' });
-      const auth = await fetch(`${config.url.replace(/\/$/, '')}/auth/v1/user`, { headers: { apikey: config.key, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
-      if (!auth.ok) return json(res, 401, { error: 'Sesija nebegalioja. Prisijunkite iš naujo.' });
-      const user = await auth.json();
+      const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+      if (authError || !user) return json(res, 401, { error: 'Sesija nebegalioja. Prisijunkite iš naujo.' });
       const now = Date.now();
       for (const [id, times] of limits) { const recent = times.filter(t => now - t < 60000); if (recent.length) limits.set(id, recent); else limits.delete(id); }
       const recent = limits.get(user.id) || [];

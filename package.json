@@ -1,1 +1,1 @@
-{"name":"inmyfridge","version":"1.0.0","private":true,"type":"module","scripts":{"start":"node server.js","test":"node --test"},"engines":{"node":">=20"}}
+{"name":"inmyfridge","version":"1.0.0","private":true,"type":"module","scripts":{"start":"node server.js","test":"node --test"},"engines":{"node":">=20"},"dependencies":{"@supabase/supabase-js":"^2.120.0"}}
