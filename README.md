@@ -1,6 +1,6 @@
 # InMyFridge
 
-Lietuviška receptų paieškos aplikacija. Receptai gaunami iš TheMealDB, paskyras ir išsaugotus receptus tvarko Supabase, o receptų pritaikymą atlieka Gemini per OpenRouter. Receptų paieška ir originalūs receptai yra anglų kalba.
+Lietuviška receptų paieškos aplikacija. Receptai gaunami iš TheMealDB, paskyras ir išsaugotus receptus tvarko Supabase, o receptus per OpenRouter pritaiko `.env` faile pasirinktas tekstą generuojantis DI modelis. Receptų paieška ir originalūs receptai yra anglų kalba.
 
 ## Paleidimas
 
@@ -8,7 +8,7 @@ Reikia Node.js 20 arba naujesnės versijos. Projekto aplanke paleiskite `npm.cmd
 
 1. Nukopijuokite `.env.example` į `.env` projekto aplanke.
 2. Įrašykite Supabase projekto URL ir **publishable** (arba senesnį `anon`) raktą. Tai viešas kliento raktas; nenaudokite `service_role` ar slapto Supabase rakto.
-3. Įrašykite OpenRouter API raktą ir, jei reikia, pakeiskite Gemini modelio identifikatorių. Reikia OpenRouter paskyros ir modeliui reikalingo kredito; naudojimas gali kainuoti.
+3. Įrašykite OpenRouter API raktą ir tekstą generuojančio modelio identifikatorių `OPENROUTER_MODEL`. Reikia OpenRouter paskyros; priklausomai nuo modelio naudojimas gali kainuoti arba turėti nemokamo naudojimo ribas.
 4. Supabase projekto SQL Editor paleiskite `supabase.sql` turinį vieną kartą. Jis sukuria lentelę ir RLS taisykles. Jei lentelė ar taisyklės jau yra, prieš pakartotinį paleidimą patikrinkite esamą schemą.
 5. Supabase Auth nustatymuose įjunkite prisijungimą el. paštu ir nustatykite savo svetainės URL bei leidžiamus patvirtinimo nuorodų adresus. Jei el. pašto patvirtinimas įjungtas, užsiregistravus reikia patvirtinti adresą.
 6. Terminale vykdykite `npm.cmd start` Windows PowerShell aplinkoje (arba `npm start` kituose terminaluose) ir atidarykite http://localhost:3000. Arba paleiskite `node server.js`.
@@ -19,7 +19,7 @@ Be Supabase ir OpenRouter nustatymų veiks receptų paieška ir peržiūra. `THE
 
 Naršyklė naudoja tik viešą Supabase raktą ir vartotojo sesiją. `saved_recipes` lentelės RLS taisyklės leidžia prisijungusiam vartotojui skaityti, pridėti ir šalinti tik tas eilutes, kurių `user_id` sutampa su jo ID. Patikrinkite tai su dviem paskyromis. OpenRouter raktas lieka Node.js serveryje. Serveris patikrina Supabase sesiją prieš siųsdamas Gemini užklausą, riboja prašymo ilgį ir užklausų dažnį (5 per minutę vartotojui, viename serverio procese). Produkcinėje aplinkoje keliems serveriams reikėtų bendro užklausų ribojimo, HTTPS, stebėsenos ir išlaidų apribojimų.
 
-Gemini atsakymai yra pasiūlymai, jie nėra išsaugomi. Kartu su TheMealDB recepto ID išsaugomi pavadinimas, paveikslėlio adresas ir vartotojo ID. Jei lentelė jau sukurta pagal seną schemą, Supabase SQL Editor paleiskite `supabase_add_recipe_details.sql`; senesnių įrašų papildomi laukai liks tušti iki pakartotinio išsaugojimo. Recepto detalėms peržiūrėti vis dar reikalinga TheMealDB. TheMealDB bandomojo API rakto `1` naudojimo ir viešo paskelbimo sąlygas patikrinkite [jų dokumentacijoje](https://www.themealdb.com/api.php).
+DI atsakymai yra pasiūlymai; prisijungęs vartotojas gali juos išsaugoti kartu su prašymu ir pasirinkimais, peržiūrėti bei ištrinti skiltyje „Mano AI receptai“. Supabase SQL Editor paleiskite `supabase_add_adaptations.sql`, kad būtų sukurta atskira lentelė su vartotojo duomenis apsaugančiomis RLS taisyklėmis. Jei lentelė jau buvo sukurta, paleiskite `supabase_adaptations_delete.sql`, kad būtų įjungtas saugus savo įrašų ištrynimas. Kartu su TheMealDB recepto ID išsaugomi pavadinimas, paveikslėlio adresas ir vartotojo ID. Jei lentelė jau sukurta pagal seną schemą, Supabase SQL Editor paleiskite `supabase_add_recipe_details.sql`; senesnių įrašų papildomi laukai liks tušti iki pakartotinio išsaugojimo. Recepto detalėms peržiūrėti vis dar reikalinga TheMealDB. TheMealDB bandomojo API rakto `1` naudojimo ir viešo paskelbimo sąlygas patikrinkite [jų dokumentacijoje](https://www.themealdb.com/api.php).
 
 Jei lentelė sukurta prieš kategorijų funkciją, Supabase SQL Editor taip pat paleiskite `supabase_add_category.sql`. Kiekvienam išsaugotam receptui galima parinkti vieną kategoriją arba ją pašalinti.
 

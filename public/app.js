@@ -9,6 +9,7 @@ async function route() {
   const hash = location.hash.slice(1) || 'home';
   if (hash.startsWith('recipe/')) { show('recipe'); await renderRecipe(hash.split('/')[1]); }
   else if (hash === 'saved') { show('saved'); await renderSaved(); }
+  else if (hash === 'ai-recipes') { show('ai-recipes'); await renderAiRecipes(); }
   else if (hash === 'account') { show('account'); renderAuth(); }
   else show('home');
 }
@@ -17,12 +18,73 @@ async function renderRecipe(id) {
   try {
     const data = await api(`/api/meals/${encodeURIComponent(id)}`); const meal = data.meals?.[0]; if (!meal) throw new Error('Receptas nerastas.'); state.meal = meal;
     const ingredients = Array.from({length:20}, (_,i) => [meal[`strIngredient${i+1}`],meal[`strMeasure${i+1}`]]).filter(([name]) => name?.trim());
-    target.innerHTML = `<div class="recipe-top"><div><span class="eyebrow">${escapeHtml(meal.strCategory || 'RECEPTAS')} · ${escapeHtml(meal.strArea || 'PASAULIO SKONIAI')}</span><h1>${escapeHtml(meal.strMeal)}<em>.</em></h1><button id="save-recipe" class="secondary">${state.saved.has(meal.idMeal) ? '♥ Išsaugotas' : '❤️ Išsaugoti'}</button><p id="save-status" class="status" role="status"></p></div><img class="recipe-image" src="${escapeHtml(meal.strMealThumb)}" alt="${escapeHtml(meal.strMeal)}"></div><div class="recipe-body"><div><h2>Ingredientai <span>✳</span></h2><ul class="ingredients">${ingredients.map(([n,m]) => `<li><span>${escapeHtml(n)}</span><b>${escapeHtml(m)}</b></li>`).join('')}</ul></div><div><h2>Gaminimo eiga</h2><p class="instructions">${escapeHtml(meal.strInstructions)}</p><div class="adapt"><span class="eyebrow">ŠALDYTUVO MAGIJA ✳</span><h2>Trūksta ingrediento?</h2><p>Papasakok, ką turi, o Gemini pasiūlys, kaip pritaikyti receptą.</p><form id="adapt-form"><label for="adapt-request">Tavo prašymas</label><textarea id="adapt-request" maxlength="1000" required placeholder="Pavyzdžiui: neturiu svogūnų, bet turiu morkų..."></textarea><button>Pritaikyti receptą ✨</button></form><p id="adapt-status" class="status" role="status"></p><div id="adapt-answer" class="answer" hidden></div></div></div></div>`;
+    target.innerHTML = `<div class="recipe-top"><div><span class="eyebrow">${escapeHtml(meal.strCategory || 'RECEPTAS')} · ${escapeHtml(meal.strArea || 'PASAULIO SKONIAI')}</span><h1>${escapeHtml(meal.strMeal)}<em>.</em></h1><button id="save-recipe" class="secondary">${state.saved.has(meal.idMeal) ? '♥ Išsaugotas' : '❤️ Išsaugoti'}</button><p id="save-status" class="status" role="status"></p></div><img class="recipe-image" src="${escapeHtml(meal.strMealThumb)}" alt="${escapeHtml(meal.strMeal)}"></div><div class="recipe-body"><div><h2>Ingredientai <span>✳</span></h2><ul class="ingredients">${ingredients.map(([n,m]) => `<li><span>${escapeHtml(n)}</span><b>${escapeHtml(m)}</b></li>`).join('')}</ul></div><div><h2>Gaminimo eiga</h2><p class="instructions">${escapeHtml(meal.strInstructions)}</p><div class="adapt"><span class="eyebrow">TAVO PAGALBININKAS VIRTUVĖJE ✳</span><h2>AI recepto gelbėtojas</h2><p>Aprašyk savo situaciją: kokius produktus turi ar kokio skonio pageidauji. DI pasiūlys, kaip pritaikyti receptą. Atsakymas bus anglų kalba.</p><form id="adapt-form"><label for="adapt-request">Aprašyk savo situaciją</label><textarea id="adapt-request" maxlength="1000" required placeholder="Pavyzdžiui: neturiu pieno ir sviesto, bet turiu avižų gėrimo."></textarea><p class="adapt-example">Arba: „Nenoriu labai aštraus maisto.“</p><fieldset class="quick-options"><legend>Kiek laiko turiu?</legend><label><input type="radio" name="time" value="15"> 15 min</label><label><input type="radio" name="time" value="30"> 30 min</label><label><input type="radio" name="time" value="60"> 60 min</label></fieldset><fieldset class="quick-options"><legend>Kiek žmonių?</legend><label><input type="radio" name="servings" value="1"> 1</label><label><input type="radio" name="servings" value="2"> 2</label><label><input type="radio" name="servings" value="4"> 4</label><label><input type="radio" name="servings" value="6"> 6</label></fieldset><fieldset class="quick-options"><legend>Ko noriu?</legend><label><input type="radio" name="goal" value="simpler"> Paprasčiau</label><label><input type="radio" name="goal" value="cheaper"> Pigiau</label><label><input type="radio" name="goal" value="healthier"> Sveikiau</label><label><input type="radio" name="goal" value="similar"> Kuo panašiau į originalą</label></fieldset><button>Pritaikyti receptą ✨</button></form><p id="adapt-status" class="status" role="status"></p><div id="adapt-answer" class="answer" hidden></div><div id="adapt-save" hidden><button type="button" id="save-adaptation" class="secondary">💾 Išsaugoti pritaikytą receptą</button><p id="adapt-save-status" class="status" role="status"></p></div></div></div></div>`;
     $('#save-recipe').onclick = toggleSave; $('#adapt-form').onsubmit = adapt;
   } catch (error) { target.innerHTML = `<p class="status">${escapeHtml(error.message)}</p>`; }
 }
 async function toggleSave() { if (!state.user) { location.hash = 'account'; return; } const button = $('#save-recipe'); button.disabled = true; try { const id = state.meal.idMeal; const result = state.saved.has(id) ? await state.client.from('saved_recipes').delete().eq('meal_id',id) : await state.client.from('saved_recipes').insert({meal_id:id, title:state.meal.strMeal, image_url:state.meal.strMealThumb, user_id:state.user.id}); if (result.error) throw result.error; await loadSavedIds(); button.textContent = state.saved.has(id) ? '♥ Išsaugotas' : '❤️ Išsaugoti'; $('#save-status').textContent = state.saved.has(id) ? 'Receptas išsaugotas.' : 'Receptas pašalintas.'; } catch (e) { $('#save-status').textContent = e.message; } finally { button.disabled = false; } }
-async function adapt(event) { event.preventDefault(); const status = $('#adapt-status'), answer = $('#adapt-answer'), button = event.currentTarget.querySelector('button'); if (!state.user) { status.textContent = 'Norėdama pritaikyti receptą, pirmiausia prisijunk.'; return; } status.textContent = 'Gemini galvoja...'; answer.hidden = true; button.disabled = true; try { const {data} = await state.client.auth.getSession(); const result = await api('/api/adapt', {method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${data.session?.access_token || ''}`},body:JSON.stringify({mealId:state.meal.idMeal,request:$('#adapt-request').value})}); answer.textContent = result.answer; answer.hidden = false; status.textContent = 'Pasiūlymas – pasitikrink ingredientus ir gaminimo eigą.'; } catch(e) { status.textContent = e.message; } finally {button.disabled = false;} }
+async function adapt(event) {
+  event.preventDefault();
+  const form = event.currentTarget, status = $('#adapt-status'), answer = $('#adapt-answer'), saveArea = $('#adapt-save'), button = form.querySelector('button');
+  if (!state.user) { status.textContent = 'Norėdama pritaikyti receptą, pirmiausia prisijunk.'; return; }
+  const userId = state.user.id;
+  const recipe = { mealId: state.meal.idMeal, title: state.meal.strMeal };
+  const input = { mealId: recipe.mealId, request: $('#adapt-request').value, time: form.elements.time.value || null, servings: form.elements.servings.value || null, goal: form.elements.goal.value || null };
+  status.textContent = 'Ruošiamas pasiūlymas...'; answer.hidden = true; saveArea.hidden = true; button.disabled = true;
+  try {
+    const { data } = await state.client.auth.getSession();
+    const result = await api('/api/adapt', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${data.session?.access_token || ''}` }, body:JSON.stringify(input) });
+    if (!form.isConnected || state.user?.id !== userId) return;
+    answer.textContent = result.answer; answer.hidden = false;
+    status.textContent = 'Pasiūlymas – pasitikrink ingredientus ir gaminimo eigą.';
+    const saveButton = $('#save-adaptation'), saveStatus = $('#adapt-save-status');
+    saveButton.disabled = false; saveStatus.textContent = ''; saveArea.hidden = false;
+    saveButton.onclick = async () => {
+      if (state.user?.id !== userId) { saveStatus.textContent = 'Prisijunk iš naujo, kad galėtum išsaugoti receptą.'; return; }
+      saveButton.disabled = true; saveStatus.textContent = 'Išsaugoma...';
+      try {
+        const { error } = await state.client.from('saved_adaptations').insert({ user_id:userId, meal_id:recipe.mealId, recipe_title:recipe.title, request:input.request.trim(), time_minutes:input.time ? Number(input.time) : null, servings:input.servings ? Number(input.servings) : null, goal:input.goal, answer:result.answer });
+        if (error) throw error;
+        saveStatus.textContent = 'Pritaikytas receptas išsaugotas.';
+      } catch (error) { saveStatus.textContent = 'Nepavyko išsaugoti pritaikyto recepto. Patikrink ryšį ir bandyk dar kartą.'; saveButton.disabled = false; }
+    };
+  } catch (error) { if (form.isConnected) status.textContent = error.message; }
+  finally { button.disabled = false; }
+}
+async function renderAiRecipes() {
+  const list = $('#ai-recipes-list'), status = $('#ai-recipes-status');
+  list.innerHTML = '';
+  if (!state.user || !state.client) { status.textContent = 'Prisijunk, kad galėtum matyti savo AI receptus.'; return; }
+  const userId = state.user.id;
+  status.textContent = 'Kraunami AI receptai...';
+  try {
+    const { data: rows, error } = await state.client.from('saved_adaptations').select('id,meal_id,recipe_title,request,time_minutes,servings,goal,answer,created_at').eq('user_id', userId).order('created_at', { ascending:false });
+    if (state.user?.id !== userId) return;
+    if (error) throw error;
+    if (!rows.length) { status.textContent = 'Dar neturi išsaugotų AI receptų.'; return; }
+    const goals = { simpler:'Paprasčiau', cheaper:'Pigiau', healthier:'Sveikiau', similar:'Kuo panašiau į originalą' };
+    list.innerHTML = rows.map(row => {
+      const date = new Date(row.created_at);
+      const dateText = Number.isNaN(date.getTime()) ? '' : date.toLocaleString('lt-LT');
+      const options = [row.time_minutes ? `${row.time_minutes} min` : '', row.servings ? `${row.servings} žmonėms` : '', goals[row.goal] || ''].filter(Boolean).join(' · ');
+      return `<article class="ai-recipe"><div class="ai-recipe-heading"><div><span class="eyebrow">IŠSAUGOTAS PRITAIKYMAS</span><h2>${escapeHtml(row.recipe_title)}</h2><p class="ai-date">${escapeHtml(dateText)}</p></div></div><p><strong>Tavo prašymas:</strong> ${escapeHtml(row.request)}</p>${options ? `<p><strong>Pasirinkimai:</strong> ${escapeHtml(options)}</p>` : ''}<h3>Pritaikytas receptas</h3><div class="ai-result">${escapeHtml(row.answer)}</div><a class="ai-original" href="#recipe/${encodeURIComponent(row.meal_id)}">Peržiūrėti originalų receptą →</a><div><button type="button" class="secondary ai-delete" data-id="${escapeHtml(row.id)}">Ištrinti AI receptą</button><p class="ai-delete-status status" role="status"></p></div></article>`;
+    }).join('');
+    status.textContent = '';
+    list.querySelectorAll('.ai-delete').forEach(button => button.addEventListener('click', deleteAiRecipe));
+  } catch (error) { if (state.user?.id === userId) status.textContent = 'Nepavyko įkelti AI receptų. Patikrink ryšį ir bandyk dar kartą.'; }
+}
+async function deleteAiRecipe(event) {
+  const button = event.currentTarget, item = button.closest('.ai-recipe'), status = item.querySelector('.ai-delete-status');
+  if (!state.user) { status.textContent = 'Prisijunk iš naujo.'; return; }
+  const userId = state.user.id;
+  button.disabled = true; status.textContent = 'Trinama...';
+  try {
+    const { data, error } = await state.client.from('saved_adaptations').delete().eq('id', button.dataset.id).eq('user_id', userId).select('id');
+    if (error || data.length !== 1) throw error || new Error('Įrašas neištrintas.');
+    item.remove();
+    if (state.user?.id === userId && !$('#ai-recipes-list').children.length) $('#ai-recipes-status').textContent = 'Dar neturi išsaugotų AI receptų.';
+  } catch (error) { status.textContent = 'Nepavyko ištrinti AI recepto. Bandyk dar kartą.'; button.disabled = false; }
+}
 const categories = ['Pusryčiai', 'Pietūs', 'Vakarienė', 'Greita', 'Užtrunka', 'Šventėms'];
 async function renderSaved() {
   const target = $('#saved-list'), status = $('#saved-status');
@@ -150,4 +212,4 @@ $('#search-form').onsubmit = async event => {
   }
 };
 $('#auth-form').onsubmit = event => {event.preventDefault(); authenticate(false);}; $('#signup').onclick = () => authenticate(true); $('#signout').onclick = async () => { const {error} = await state.client.auth.signOut(); $('#auth-status').textContent = error ? error.message : 'Atsijungei.'; }; window.addEventListener('hashchange', route);
-try { const config = await api('/api/config'); if (config.url && config.key && window.supabase) { state.client = window.supabase.createClient(config.url,config.key); const {data} = await state.client.auth.getSession(); state.user = data.session?.user || null; state.client.auth.onAuthStateChange((_event, session) => { state.user = session?.user || null; state.saved.clear(); renderAuth(); setTimeout(async () => { try { await loadSavedIds(); await route(); } catch(e) { console.error(e); } }, 0); }); await loadSavedIds(); } } catch(e) { console.error(e); } renderAuth(); route();
+try { const config = await api('/api/config'); if (config.url && config.key && window.supabase) { state.client = window.supabase.createClient(config.url,config.key); const {data} = await state.client.auth.getSession(); state.user = data.session?.user || null; state.client.auth.onAuthStateChange((_event, session) => { state.user = session?.user || null; state.saved.clear(); document.getElementById('ai-recipes-list').innerHTML = ''; renderAuth(); if (location.hash === '#ai-recipes') renderAiRecipes(); setTimeout(async () => { try { await loadSavedIds(); await route(); } catch(e) { console.error(e); } }, 0); }); await loadSavedIds(); } } catch(e) { console.error(e); } renderAuth(); route();
