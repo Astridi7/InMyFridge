@@ -26,6 +26,25 @@ async function adapt(event) { event.preventDefault(); const status = $('#adapt-s
 async function renderSaved() { const target = $('#saved-list'), status = $('#saved-status'); target.innerHTML = ''; if (!state.user) { status.textContent = 'Prisijunk, kad galėtum matyti savo išsaugotus receptus.'; return; } status.textContent = 'Kraunami receptai...'; try { await loadSavedIds(); if (!state.saved.size) { status.textContent = 'Dar neturi išsaugotų receptų. Atrask ką nors skanaus!'; return; } const results = await Promise.all([...state.saved].map(async id => { try { const d = await api(`/api/meals/${encodeURIComponent(id)}`); return d.meals?.[0] || null; } catch { return null; } })); target.innerHTML = results.filter(Boolean).map(card).join(''); const missing = results.filter(x => !x).length; status.textContent = missing ? `${missing} receptų šiuo metu nepavyko gauti.` : ''; } catch(e) {status.textContent = e.message;} }
 function renderAuth() { $('#signed-in').hidden = !state.user; $('#auth-form').hidden = !!state.user; $('#user-email').textContent = state.user ? `Prisijungta: ${state.user.email}` : ''; $('#account-link').textContent = state.user ? 'Mano paskyra' : 'Prisijungti'; }
 async function authenticate(signup) { const status = $('#auth-status'); if (!state.client) { status.textContent = 'Supabase dar nesukonfigūruota. Žr. README.md.'; return; } status.textContent = 'Palauk...'; const credentials = {email:$('#email').value, password:$('#password').value}; if (!credentials.email || credentials.password.length < 6) { status.textContent = 'Įvesk el. paštą ir bent 6 simbolių slaptažodį.'; return; } try { const result = signup ? await state.client.auth.signUp(credentials) : await state.client.auth.signInWithPassword(credentials); if (result.error) throw result.error; status.textContent = signup && !result.data.session ? 'Patikrink el. paštą ir patvirtink paskyrą.' : 'Sėkmingai prisijungta!'; } catch(e) { status.textContent = e.message; } }
-$('#search-form').onsubmit = async event => { event.preventDefault(); const status = $('#search-status'); status.textContent = 'Ieškome...'; $('#results').innerHTML = ''; try { const data = await api(`/api/search?q=${encodeURIComponent($('#query').value.trim())}`); const meals = data.meals || []; status.textContent = meals.length ? `Rasta receptų: ${meals.length}` : 'Receptų nerasta. Pabandyk kitą anglišką žodį.'; $('#results').innerHTML = meals.map(card).join(''); } catch(e) {status.textContent = e.message;} };
+let searchVersion = 0;
+$('#search-form').onsubmit = async event => {
+  event.preventDefault();
+  const version = ++searchVersion, status = $('#search-status'), results = $('#results');
+  const query = $('#query').value.trim();
+  const type = document.querySelector('input[name="search-type"]:checked').value;
+  results.innerHTML = '';
+  if (!query) { status.textContent = 'Įvesk ingredientą arba patiekalo pavadinimą.'; $('#query').focus(); return; }
+  status.textContent = 'Ieškome receptų...';
+  try {
+    const data = await api(`/api/search?q=${encodeURIComponent(query)}&type=${encodeURIComponent(type)}`);
+    if (version !== searchVersion) return;
+    if (data.meals !== null && !Array.isArray(data.meals)) throw new Error('Netikėtas atsakymas.');
+    const meals = data.meals || [];
+    status.textContent = meals.length ? `Rasta receptų: ${meals.length}` : 'Receptų nerasta. Pabandyk kitą anglišką žodį.';
+    results.innerHTML = meals.map(card).join('');
+  } catch (e) {
+    if (version === searchVersion) status.textContent = 'Nepavyko gauti receptų. Patikrink interneto ryšį ir bandyk dar kartą.';
+  }
+};
 $('#auth-form').onsubmit = event => {event.preventDefault(); authenticate(false);}; $('#signup').onclick = () => authenticate(true); $('#signout').onclick = async () => { const {error} = await state.client.auth.signOut(); $('#auth-status').textContent = error ? error.message : 'Atsijungei.'; }; window.addEventListener('hashchange', route);
 try { const config = await api('/api/config'); if (config.url && config.key && window.supabase) { state.client = window.supabase.createClient(config.url,config.key); const {data} = await state.client.auth.getSession(); state.user = data.session?.user || null; state.client.auth.onAuthStateChange((_event, session) => { state.user = session?.user || null; state.saved.clear(); renderAuth(); setTimeout(async () => { try { await loadSavedIds(); await route(); } catch(e) { console.error(e); } }, 0); }); await loadSavedIds(); } } catch(e) { console.error(e); } renderAuth(); route();

@@ -35,8 +35,10 @@ async function handler(req, res) {
     if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, config);
     if (req.method === 'GET' && url.pathname === '/api/search') {
       const q = (url.searchParams.get('q') || '').trim();
+      const type = url.searchParams.get('type') || 'name';
       if (!q || q.length > 100) return json(res, 400, { error: 'Įveskite paieškos žodį (iki 100 simbolių).' });
-      return json(res, 200, await mealRequest('search', { s: q }));
+      if (!['name', 'ingredient'].includes(type)) return json(res, 400, { error: 'Pasirinkite tinkamą paieškos būdą.' });
+      return json(res, 200, type === 'ingredient' ? await mealRequest('filter', { i: q.replace(/\s+/g, '_') }) : await mealRequest('search', { s: q }));
     }
     if (req.method === 'GET' && /^\/api\/meals\/\d+$/.test(url.pathname)) return json(res, 200, await mealRequest('lookup', { i: url.pathname.split('/').pop() }));
     if (req.method === 'POST' && url.pathname === '/api/adapt') {
